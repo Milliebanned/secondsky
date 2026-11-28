@@ -127,7 +127,7 @@
 
 <script src="/ss-buy.js" defer></script>
 <script type="module">
-import { createPublicClient, createWalletClient, custom, http, parseAbi, formatUnits } from "https://esm.sh/viem@2.21.0";
+import { createPublicClient, createWalletClient, custom, http, parseAbi, formatUnits, encodeFunctionData } from "https://esm.sh/viem@2.21.0";
 import { sepolia } from "https://esm.sh/viem@2.21.0/chains";
 
 const ADDR = "0x0136e904ef5df658588c84d95f520a338b3bbcff"; // SecondSky v2
@@ -154,6 +154,18 @@ const txLink = (label, h) => `${label}: <a href="${ES}/tx/${h}" target="_blank" 
 const errMsg = (e) => (e.shortMessage || e.message || String(e)).split("\n")[0];
 
 const FAUCET = "https://cloud.google.com/application/web3/faucet/ethereum/sepolia";
+// Send a contract call through the wallet with only from/to/data, so the wallet itself fills in gas and fees.
+// (Some wallets reject the fee fields a library adds, with "Invalid parameters were provided to the RPC method".)
+async function ensureSepolia() {
+  const id = await window.ethereum.request({ method: "eth_chainId" });
+  if (parseInt(id, 16) === sepolia.id) return;
+  try { await wallet.switchChain({ id: sepolia.id }); } catch { await wallet.addChain({ chain: sepolia }); }
+}
+async function write({ address, abi: a, functionName, args }) {
+  await ensureSepolia();
+  const data = encodeFunctionData({ abi: a, functionName, args });
+  return await window.ethereum.request({ method: "eth_sendTransaction", params: [{ from: me, to: address, data }] });
+}
 let ethBal = 0n;
 async function refreshWallet() {
   const [eth, usdc] = await Promise.all([pub.getBalance({ address: me }), pub.readContract({ address: USDC, abi: erc, functionName: "balanceOf", args: [me] })]);
@@ -187,7 +199,7 @@ $("mint").onclick = async () => {
   if (ethBal === 0n) { $("werr").textContent = "You need a little Sepolia ETH for gas first."; return; }
   $("mint").disabled = true; $("mint").textContent = "Minting…";
   try {
-    const h = await wallet.writeContract({ account: me, address: USDC, abi: erc, functionName: "mint", args: [me, 50_000_000n] });
+    const h = await write({ address: USDC, abi: erc, functionName: "mint", args: [me, 50_000_000n] });
     await pub.waitForTransactionReceipt({ hash: h }); await refreshWallet();
   } catch (e) { $("werr").textContent = /reject|denied/i.test(errMsg(e)) ? "You cancelled it in your wallet. Nothing was sent." : errMsg(e); }
   $("mint").disabled = false; $("mint").textContent = "Get 50 test USDC";
@@ -256,10 +268,10 @@ $("buy").onclick = async () => {
     const a = q.args, premium = BigInt(a.premium);
     const allow = await pub.readContract({ address: USDC, abi: erc, functionName: "allowance", args: [me, ADDR] });
     if (allow < premium) {
-      const h1 = await wallet.writeContract({ account: me, address: USDC, abi: erc, functionName: "approve", args: [ADDR, premium] });
+      const h1 = await write({ address: USDC, abi: erc, functionName: "approve", args: [ADDR, premium] });
       await pub.waitForTransactionReceipt({ hash: h1 });
     }
-    const h = await wallet.writeContract({ account: me, address: ADDR, abi, functionName: "buyCover", args: [a.location, a.date, BigInt(a.settleAfter), BigInt(a.thresholdE6), BigInt(a.payout), premium, BigInt(a.quoteExpiry), a.sig] });
+    const h = await write({ address: ADDR, abi, functionName: "buyCover", args: [a.location, a.date, BigInt(a.settleAfter), BigInt(a.thresholdE6), BigInt(a.payout), premium, BigInt(a.quoteExpiry), a.sig] });
     const rc = await pub.waitForTransactionReceipt({ hash: h });
     if (rc.status !== "success") throw new Error("purchase reverted");
     policyId = await pub.readContract({ address: ADDR, abi, functionName: "policyCount" });
@@ -294,7 +306,7 @@ async function showPolicy() {
 $("settle").onclick = async () => {
   $("perr").textContent = ""; $("settle").disabled = true;
   try {
-    const h = await wallet.writeContract({ account: me, address: ADDR, abi, functionName: "settle", args: [policyId] });
+    const h = await write({ address: ADDR, abi, functionName: "settle", args: [policyId] });
     await pub.waitForTransactionReceipt({ hash: h }); log(txLink("Contract bought both answers from Telegraph", h)); await showPolicy();
   } catch (e) { $("perr").textContent = errMsg(e); }
   $("settle").disabled = false;
