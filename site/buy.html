@@ -159,7 +159,20 @@ const FAUCET = "https://cloud.google.com/application/web3/faucet/ethereum/sepoli
 async function ensureSepolia() {
   const id = await window.ethereum.request({ method: "eth_chainId" });
   if (parseInt(id, 16) === sepolia.id) return;
-  try { await wallet.switchChain({ id: sepolia.id }); } catch { await wallet.addChain({ chain: sepolia }); }
+  await toSepolia();
+}
+// Switch to Sepolia; if the wallet doesn't know it, add it with a public RPC that works.
+const SEPOLIA_HEX = "0xaa36a7";
+async function toSepolia() {
+  try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: SEPOLIA_HEX }] }); return; }
+  catch (e) { if (e && (e.code === 4001 || /reject|denied/i.test(e.message || ""))) throw e; }
+  try {
+    await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{ chainId: SEPOLIA_HEX, chainName: "Sepolia",
+      nativeCurrency: { name: "Sepolia ETH", symbol: "ETH", decimals: 18 },
+      rpcUrls: ["https://ethereum-sepolia-rpc.publicnode.com"], blockExplorerUrls: ["https://sepolia.etherscan.io"] }] });
+  } catch (e) {
+    throw new Error("Your wallet could not switch to Sepolia. Rabby: open Settings and turn on testnets, then choose Sepolia. MetaMask: turn on \"Show test networks\" and choose Sepolia. Then reload this page.");
+  }
 }
 async function write({ address, abi: a, functionName, args }) {
   await ensureSepolia();
@@ -184,7 +197,7 @@ async function connect(silent) {
     wallet = createWalletClient({ chain: sepolia, transport: custom(window.ethereum) });
     [me] = silent ? await wallet.getAddresses() : await wallet.requestAddresses();
     if (!me) return;
-    if (!silent) { try { await wallet.switchChain({ id: sepolia.id }); } catch { await wallet.addChain({ chain: sepolia }); } }
+    if (!silent) await toSepolia();
     $("connect").hidden = true; $("faucetHint").hidden = true;
     await refreshWallet();
   } catch (e) { if (!silent) $("wallet").textContent = "Could not connect: " + errMsg(e); }
