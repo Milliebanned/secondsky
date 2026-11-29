@@ -52,7 +52,7 @@
       <p>Pick a place, a day and how much rain would ruin it. If both independent records reach that much, the contract pays you. If they split, it pays half. Sepolia testnet, test USDC only.</p>
     </header>
 
-    <section class="step">
+    <section class="step" id="s1">
       <div class="step-no">01</div>
       <div class="step-body">
         <h2>Wallet</h2>
@@ -67,7 +67,7 @@
       </div>
     </section>
 
-    <section class="step">
+    <section class="step" id="s2">
       <div class="step-no">02</div>
       <div class="step-body">
         <h2>The day</h2>
@@ -104,6 +104,9 @@
     <section class="step" id="pcard" hidden>
       <div class="step-no">04</div>
       <div class="step-body">
+        <div class="done-bar" id="doneBar"><span>&#10003; Steps 1–3 done: you are covered. Only this step is left.</span>
+          <button type="button" class="linkbtn" id="showEarlier">Show earlier steps</button>
+          <a class="linkbtn" href="buy.html">Cover another day</a></div>
         <h2>Your policy</h2>
         <div id="ptitle" class="ptitle"></div>
         <div class="pbars" id="pbars"></div>
@@ -207,6 +210,10 @@ $("recheck").onclick = () => me && refreshWallet();
 // already connected on an earlier visit: show it straight away, without a pop-up
 connect(true);
 if (window.ethereum && window.ethereum.on) window.ethereum.on("accountsChanged", (acc) => { me = acc[0]; if (me) refreshWallet(); else location.reload(); });
+$("showEarlier").onclick = () => {
+  const show = $("s1").hidden; $("s1").hidden = !show; $("s2").hidden = !show;
+  $("showEarlier").textContent = show ? "Hide earlier steps" : "Show earlier steps";
+};
 $("mint").onclick = async () => {
   $("werr").textContent = "";
   if (ethBal === 0n) { $("werr").textContent = "You need a little Sepolia ETH for gas first."; return; }
@@ -291,7 +298,8 @@ $("buy").onclick = async () => {
     // policyCount may have moved if someone else bought at the same moment: find ours in the receipt
     const ev = rc.logs.find((l) => l.address.toLowerCase() === ADDR.toLowerCase() && l.topics.length === 3);
     if (ev) policyId = BigInt(ev.topics[1]);
-    $("pcard").hidden = false; $("qcard").hidden = true;
+    $("pcard").hidden = false; $("qcard").hidden = true; $("s1").hidden = true; $("s2").hidden = true;
+    $("pcard").scrollIntoView({ behavior: "smooth", block: "start" });
     log(txLink(`Bought policy #${policyId}`, h));
     window.ssTicket && window.ssTicket({ id: String(policyId) });
     await refreshWallet(); await showPolicy();

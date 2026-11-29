@@ -93,3 +93,7 @@ input[type=date]{font-family:var(--f);min-height:44px}
 .w-bal b{display:block;font:800 28px/1 var(--f);font-stretch:68%}
 .w-bal span{display:block;margin-top:6px;font:500 11px/1.3 var(--m);letter-spacing:.06em;text-transform:uppercase;color:var(--paper-mute)}
 .w-need{margin:14px 0 0;padding:12px 0 0;font-size:14.5px;color:#3b3a34;border-top:2px solid var(--vest)}
+
+.done-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:0 0 18px;padding:12px 14px;border:2px solid #2f7d4a;background:rgba(47,125,74,.08);font:600 15px/1.35 var(--f);color:var(--paper-ink)}
+.done-bar span{flex:1 1 260px;color:#2f7d4a}
+.linkbtn{background:none;border:0;padding:0;font:600 14px/1 var(--f);color:var(--paper-ink);text-decoration:underline;cursor:pointer}
