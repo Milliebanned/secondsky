@@ -1,5 +1,6 @@
 // Shared NASA POWER helpers for the SecondSky miner.
 const GEO = "https://geocoding-api.open-meteo.com/v1/search"; // place lookup only, not weather data
+const STATIONS = "https://api.weather.gov/stations/"; // US station coordinates only, not weather data
 const POWER = "https://power.larc.nasa.gov/api/temporal/daily/point";
 
 export async function getJson(url, ms = 8000) {
@@ -14,6 +15,22 @@ export async function getJson(url, ms = 8000) {
   }
 }
 
+// "BOISE AIR TERMINAL (KBOI, GHCN USW00024131)": Telegraph sometimes names a US weather station.
+// The code in brackets is exact, so use the National Weather Service's coordinates for it.
+// Returns null for anything else, or if the lookup fails, and the normal place search runs.
+export async function resolveStation(location) {
+  const code = location.match(/\(\s*([KP][A-Z]{3})\s*[,)]/)?.[1];
+  if (!code) return null;
+  try {
+    const s = await getJson(STATIONS + code, 4000);
+    const [lon, lat] = s?.geometry?.coordinates || [];
+    if (s?.properties?.stationIdentifier !== code || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    return { lat, lon, name: location.trim(), timezone: s.properties.timeZone || null };
+  } catch {
+    return null;
+  }
+}
+
 // "Nairobi", "Kerman, California", "Lagos, Nigeria" or "lat,lon". The most populous match wins,
 // narrowed by any hint after the comma.
 export async function resolvePlace(location) {
@@ -23,6 +40,8 @@ export async function resolvePlace(location) {
     if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return { error: "coordinates_out_of_range" };
     return { lat, lon, name: `${lat},${lon}`, timezone: null };
   }
+  const station = await resolveStation(location);
+  if (station) return station;
   const name = location.split(",")[0].trim();
   const hint = location.includes(",") ? location.split(",").slice(1).join(",").trim().toLowerCase() : "";
   if (!name) return { error: "place_not_found" };
